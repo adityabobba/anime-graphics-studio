@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anime Graphics Studio</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --panel: #ffffff;
+      --text: #182230;
+      --muted: #5e6f84;
+      --border: #d3dbe8;
+      --accent: #2563eb;
+      --accent-2: #0891b2;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(120deg, #edf2ff 0%, #ecfeff 60%, #f8fafc 100%);
+      color: var(--text);
+    }
+    .layout {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr) 280px;
+      gap: 14px;
+      padding: 14px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .section-title { margin: 0; font-size: 14px; color: var(--muted); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tool-btn, button, select, input {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      min-height: 36px;
+      padding: 8px 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    .tool-btn {
+      cursor: pointer;
+      text-align: center;
+      font-weight: 600;
+    }
+    .tool-btn.active {
+      color: #fff;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .accent {
+      color: #fff;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+    }
+    .danger { color: var(--danger); }
+    .canvas-wrap {
+      background: #dde6f5;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      min-height: 0;
+    }
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+    }
+    #stage {
+      image-rendering: auto;
+      border: 1px solid #b5c4db;
+      background: #fff;
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .layer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow: auto;
+    }
+    .layer-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+    }
+    .layer-item.active { border-color: #7aa2ff; background: #f4f8ff; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .wide { width: 100%; }
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .layer-list { max-height: 220px; }
+      #viewport { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+<main class="layout">
+  <aside class="panel">
+    <h2 class="section-title">Tools</h2>
+    <div class="tool-grid">
+      <button class="tool-btn active" data-tool="brush">Brush</button>
+      <button class="tool-btn" data-tool="eraser">Eraser</button>
+      <button class="tool-btn" data-tool="line">Line</button>
+      <button class="tool-btn" data-tool="rect">Rectangle</button>
+      <button class="tool-btn" data-tool="circle">Circle</button>
+      <button class="tool-btn" data-tool="text">Text</button>
+    </div>
+    <div class="row">
+      <label>Stroke <input id="stroke" type="color" value="#111827"></label>
+      <label>Fill <input id="fill" type="color" value="#67e8f9"></label>
+    </div>
+    <div class="row">
+      <label>Size <input id="size" type="range" min="1" max="80" value="6"></label>
+      <label>Opacity <input id="opacity" type="range" min="0.05" max="1" value="1" step="0.05"></label>
+    </div>
+    <div class="row">
+      <label>Font px <input id="fontSize" type="number" min="8" max="180" value="48"></label>
+      <label>Text <input id="textValue" type="text" value="Anime"></label>
+    </div>
+    <div class="row3">
+      <button id="undoBtn">Undo</button>
+      <button id="redoBtn">Redo</button>
+      <button id="clearBtn" class="danger">Clear</button>
+    </div>
+    <div class="row">
+      <button id="saveBtn" class="accent">Export PNG</button>
+      <button id="saveProjBtn">Save Project</button>
+    </div>
+    <div class="row">
+      <button id="loadProjBtn">Load Project</button>
+      <label class="tool-btn" for="importImage">Import Image</label>
+      <input id="importImage" type="file" accept="image/*" hidden>
+    </div>
+    <p class="muted">Use this for anime-style coloring, line art, stickers, overlays, and poster drafts.</p>
+  </aside>
+
+  <section class="panel">
+    <div class="toolbar">
+      <label>W <input id="canvasW" type="number" min="256" max="4096" value="1280"></label>
+      <label>H <input id="canvasH" type="number" min="256" max="4096" value="720"></label>
+      <button id="resizeCanvas" class="wide">Resize</button>
+      <label>BG <input id="bg" type="color" value="#ffffff"></label>
+      <button id="newLayer">New Layer</button>
+      <button id="mergeLayers">Merge Down</button>
+    </div>
+    <div class="canvas-wrap">
+      <div id="viewport">
+        <canvas id="stage" width="1280" height="720"></canvas>
+      </div>
+    </div>
+    <div class="muted" id="status">Ready</div>
+  </section>
+
+  <aside class="panel">
+    <h2 class="section-title">Layers</h2>
+    <div class="row3">
+      <button id="layerUp">Up</button>
+      <button id="layerDown">Down</button>
+      <button id="delLayer" class="danger">Delete</button>
+    </div>
+    <div id="layerList" class="layer-list"></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const sctx = stage.getContext("2d");
+  const statusEl = document.getElementById("status");
+  const layerList = document.getElementById("layerList");
+  const toolButtons = [...document.querySelectorAll(".tool-btn[data-tool]")];
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    tool: "brush",
+    stroke: "#111827",
+    fill: "#67e8f9",
+    size: 6,
+    opacity: 1,
+    fontSize: 48,
+    textValue: "Anime",
+    bg: "#ffffff",
+    activeLayerId: null,
+    drawing: false,
+    startX: 0,
+    startY: 0,
+    layers: [],
+    undoStack: [],
+    redoStack: [],
+    previewCanvas: document.createElement("canvas")
+  };
+
+
+  function mkLayer(name) {
+    const c = document.createElement("canvas");
+    c.width = stage.width;
+    c.height = stage.height;
+    return { id: crypto.randomUUID(), name, visible: true, canvas: c };
+  }
+
+  function activeLayer() {
+    return state.layers.find((l) => l.id === state.activeLayerId);
+  }
+
+  function setStatus(msg) {
+    statusEl.textContent = msg;
+  }
+
+  function pushHistory() {
+    const snapshot = {
+      width: stage.width,
+      height: stage.height,
+      bg: state.bg,
+      layers: state.layers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        visible: l.visible,
+        data: l.canvas.toDataURL("image/png")
+      })),
+      activeLayerId: state.activeLayerId
+    };
+    state.undoStack.push(snapshot);
+    if (state.undoStack.length > 30) state.undoStack.shift();
+    state.redoStack = [];
+  }
+
+  async function restoreSnapshot(snapshot) {
+    stage.width = snapshot.width;
+    stage.height = snapshot.height;
+    state.bg = snapshot.bg;
+    $("bg").value = state.bg;
+    state.layers = [];
+    for (const raw of snapshot.layers) {
+      const layer = mkLayer(raw.name);
+      layer.id = raw.id;
+      layer.visible = raw.visible;
+      const img = new Image();
+      await new Promise((resolve) => {
+        img.onload = resolve;
+        img.src = raw.data;
+      });
+      layer.canvas.getContext("2d").drawImage(img, 0, 0);
+      state.layers.push(layer);
+    }
+    state.activeLayerId = snapshot.activeLayerId || (state.layers[0] && state.layers[0].id);
+    renderLayerList();
+    composite();
+  }
+
+  function composite(previewDraw) {
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, stage.width, stage.height);
+    sctx.fillStyle = state.bg;
+    sctx.fillRect(0, 0, stage.width, stage.height);
+    for (const layer of state.layers) {
+      if (layer.visible) sctx.drawImage(layer.canvas, 0, 0);
+    }
+    if (previewDraw) previewDraw(sctx);
+  }
+
+  function renderLayerList() {
+    layerList.innerHTML = "";
+    for (let i = state.layers.length - 1; i >= 0; i -= 1) {
+      const layer = state.layers[i];
+      const row = document.createElement("div");
+      row.className = `layer-item${layer.id === state.activeLayerId ? " active" : ""}`;
+      const vis = document.createElement("input");
+      vis.type = "checkbox";
+      vis.checked = layer.visible;
+      vis.addEventListener("change", () => {
+        layer.visible = vis.checked;
+        composite();
+      });
+      const label = document.createElement("button");
+      label.textContent = layer.name;
+      label.style.textAlign = "left";
+      label.addEventListener("click", () => {
+        state.activeLayerId = layer.id;
+        renderLayerList();
+      });
+      const badge = document.createElement("span");
+      badge.className = "muted";
+      badge.textContent = layer.id === state.activeLayerId ? "active" : "";
+      row.append(vis, label, badge);
+      layerList.appendChild(row);
+    }
+  }
+
+  function getPoint(evt) {
+    const rect = stage.getBoundingClientRect();
+    const scaleX = stage.width / rect.width;
+    const scaleY = stage.height / rect.height;
+    return {
+      x: (evt.clientX - rect.left) * scaleX,
+      y: (evt.clientY - rect.top) * scaleY
+    };
+  }
+
+  function layerCtx() {
+    const layer = activeLayer();
+    return layer ? layer.canvas.getContext("2d") : null;
+  }
+
+  function setupStroke(ctx) {
+    ctx.lineWidth = state.size;
+    ctx.strokeStyle = state.stroke;
+    ctx.fillStyle = state.fill;
+    ctx.globalAlpha = state.opacity;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }
+
+  function startDraw(evt) {
+    const ctx = layerCtx();
+    if (!ctx) return;
+    pushHistory();
+    state.drawing = true;
+    const p = getPoint(evt);
+    state.startX = p.x;
+    state.startY = p.y;
+    setupStroke(ctx);
+    if (state.tool === "brush" || state.tool === "eraser") {
+      if (state.tool === "eraser") ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    } else if (state.tool === "text") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.font = `${state.fontSize}px sans-serif`;
+      ctx.fillStyle = state.stroke;
+      ctx.fillText(state.textValue || "Text", p.x, p.y);
+      ctx.globalAlpha = 1;
+      state.drawing = false;
+      composite();
+    }
+  }
+
+  function drawMove(evt) {
+    if (!state.drawing) return;
+    const ctx = layerCtx();
+    if (!ctx) return;
+    const p = getPoint(evt);
+    if (state.tool === "brush" || state.tool === "eraser") {
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      composite();
+      return;
+    }
+    composite((preview) => {
+      setupStroke(preview);
+      preview.globalCompositeOperation = "source-over";
+      const x = state.startX;
+      const y = state.startY;
+      const w = p.x - x;
+      const h = p.y - y;
+      if (state.tool === "line") {
+        preview.beginPath();
+        preview.moveTo(x, y);
+        preview.lineTo(p.x, p.y);
+        preview.stroke();
+      } else if (state.tool === "rect") {
+        preview.fillRect(x, y, w, h);
+        preview.strokeRect(x, y, w, h);
+      } else if (state.tool === "circle") {
+        preview.beginPath();
+        const rx = w / 2;
+        const ry = h / 2;
+        preview.ellipse(x + rx, y + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+        preview.fill();
+        preview.stroke();
+      }
+      preview.globalAlpha = 1;
+    });
+  }
+
+  function endDraw(evt) {
+    if (!state.drawing) return;
+    state.drawing = false;
+    const ctx = layerCtx();
+    if (!ctx) return;
+    const p = getPoint(evt);
+    setupStroke(ctx);
+    ctx.globalCompositeOperation = "source-over";
+    const x = state.startX;
+    const y = state.startY;
+    const w = p.x - x;
+    const h = p.y - y;
+    if (state.tool === "line") {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    } else if (state.tool === "rect") {
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+    } else if (state.tool === "circle") {
+      ctx.beginPath();
+      const rx = w / 2;
+      const ry = h / 2;
+      ctx.ellipse(x + rx, y + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (state.tool === "eraser") {
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.globalAlpha = 1;
+    composite();
+  }
+
+  function createLayer() {
+    const name = `Layer ${state.layers.length + 1}`;
+    state.layers.push(mkLayer(name));
+    state.activeLayerId = state.layers[state.layers.length - 1].id;
+    renderLayerList();
+    composite();
+  }
+
+  function resizeAllCanvases(width, height) {
+    pushHistory();
+    const old = state.layers.map((l) => l.canvas);
+    stage.width = width;
+    stage.height = height;
+    state.layers.forEach((layer, idx) => {
+      const next = document.createElement("canvas");
+      next.width = width;
+      next.height = height;
+      next.getContext("2d").drawImage(old[idx], 0, 0);
+      layer.canvas = next;
+    });
+    composite();
+  }
+
+  function undo() {
+    const snapshot = state.undoStack.pop();
+    if (!snapshot) return;
+    const current = {
+      width: stage.width, height: stage.height, bg: state.bg, activeLayerId: state.activeLayerId,
+      layers: state.layers.map((l) => ({ id: l.id, name: l.name, visible: l.visible, data: l.canvas.toDataURL("image/png") }))
+    };
+    state.redoStack.push(current);
+    restoreSnapshot(snapshot);
+  }
+
+  function redo() {
+    const snapshot = state.redoStack.pop();
+    if (!snapshot) return;
+    pushHistory();
+    restoreSnapshot(snapshot);
+  }
+
+  function mergeDown() {
+    const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+    if (idx <= 0) return;
+    pushHistory();
+    const top = state.layers[idx];
+    const below = state.layers[idx - 1];
+    below.canvas.getContext("2d").drawImage(top.canvas, 0, 0);
+    state.layers.splice(idx, 1);
+    state.activeLayerId = below.id;
+    renderLayerList();
+    composite();
+  }
+
+  function deleteLayer() {
+    if (state.layers.length <= 1) return;
+    pushHistory();
+    state.layers = state.layers.filter((l) => l.id !== state.activeLayerId);
+    state.activeLayerId = state.layers[state.layers.length - 1].id;
+    renderLayerList();
+    composite();
+  }
+
+  function exportPNG() {
+    composite();
+    const a = document.createElement("a");
+    a.href = stage.toDataURL("image/png");
+    a.download = `anime-graphics-${Date.now()}.png`;
+    a.click();
+    setStatus("PNG exported");
+  }
+
+  function saveProject() {
+    const data = {
+      width: stage.width,
+      height: stage.height,
+      bg: state.bg,
+      layers: state.layers.map((l) => ({
+        id: l.id, name: l.name, visible: l.visible, data: l.canvas.toDataURL("image/png")
+      })),
+      activeLayerId: state.activeLayerId
+    };
+    localStorage.setItem("anime.graphics.project.v1", JSON.stringify(data));
+    setStatus("Project saved in browser storage");
+  }
+
+  async function loadProject() {
+    const raw = localStorage.getItem("anime.graphics.project.v1");
+    if (!raw) return;
+    await restoreSnapshot(JSON.parse(raw));
+    setStatus("Project loaded");
+  }
+
+  function importImage(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        pushHistory();
+        const ctx = layerCtx();
+        if (!ctx) return;
+        ctx.globalAlpha = state.opacity;
+        ctx.drawImage(img, 0, 0, stage.width, stage.height);
+        ctx.globalAlpha = 1;
+        composite();
+        setStatus("Image imported");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function bind() {
+    toolButtons.forEach((btn) => btn.addEventListener("click", () => {
+      state.tool = btn.dataset.tool;
+      toolButtons.forEach((b) => b.classList.toggle("active", b === btn));
+      setStatus(`Tool: ${state.tool}`);
+    }));
+    $("stroke").addEventListener("input", (e) => { state.stroke = e.target.value; });
+    $("fill").addEventListener("input", (e) => { state.fill = e.target.value; });
+    $("size").addEventListener("input", (e) => { state.size = Number(e.target.value); });
+    $("opacity").addEventListener("input", (e) => { state.opacity = Number(e.target.value); });
+    $("fontSize").addEventListener("input", (e) => { state.fontSize = Number(e.target.value); });
+    $("textValue").addEventListener("input", (e) => { state.textValue = e.target.value; });
+    $("bg").addEventListener("input", (e) => { state.bg = e.target.value; composite(); });
+
+    $("undoBtn").addEventListener("click", undo);
+    $("redoBtn").addEventListener("click", redo);
+    $("clearBtn").addEventListener("click", () => {
+      pushHistory();
+      const ctx = layerCtx();
+      if (!ctx) return;
+      ctx.clearRect(0, 0, stage.width, stage.height);
+      composite();
+    });
+    $("saveBtn").addEventListener("click", exportPNG);
+    $("saveProjBtn").addEventListener("click", saveProject);
+    $("loadProjBtn").addEventListener("click", loadProject);
+    $("newLayer").addEventListener("click", () => { pushHistory(); createLayer(); });
+    $("mergeLayers").addEventListener("click", mergeDown);
+    $("delLayer").addEventListener("click", deleteLayer);
+    $("layerUp").addEventListener("click", () => {
+      const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      if (idx >= state.layers.length - 1) return;
+      pushHistory();
+      [state.layers[idx], state.layers[idx + 1]] = [state.layers[idx + 1], state.layers[idx]];
+      renderLayerList();
+      composite();
+    });
+    $("layerDown").addEventListener("click", () => {
+      const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      if (idx <= 0) return;
+      pushHistory();
+      [state.layers[idx], state.layers[idx - 1]] = [state.layers[idx - 1], state.layers[idx]];
+      renderLayerList();
+      composite();
+    });
+
+    $("resizeCanvas").addEventListener("click", () => {
+      const w = Math.max(256, Math.min(4096, Number($("canvasW").value) || 1280));
+      const h = Math.max(256, Math.min(4096, Number($("canvasH").value) || 720));
+      resizeAllCanvases(w, h);
+      setStatus(`Canvas resized to ${w} x ${h}`);
+    });
+
+    $("importImage").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      importImage(file);
+      e.target.value = "";
+    });
+
+    const down = (e) => { e.preventDefault(); startDraw(e); };
+    const move = (e) => { e.preventDefault(); drawMove(e); };
+    const up = (e) => { e.preventDefault(); endDraw(e); };
+
+    stage.addEventListener("pointerdown", down);
+    stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointerleave", up);
+  }
+
+  function init() {
+    createLayer();
+    renderLayerList();
+    composite();
+    bind();
+    setStatus("Ready");
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
